@@ -21,6 +21,8 @@ Dependabot auto-merge requires the `copilot-threads-resolved` label.
 - If Copilot has no unresolved threads, the label is added automatically.
 - If new unresolved Copilot threads appear, the label is removed automatically.
 - A scheduled bulk sync runs every 30 minutes to keep existing open PRs aligned.
+- When unresolved Copilot threads exist, a sticky bot comment is added/updated to explain the auto-merge blocker.
+- The blocker comment is removed automatically once Copilot threads are fully resolved.
 
 ## One-Time Repository Settings (Recommended)
 

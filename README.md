@@ -107,5 +107,6 @@ uv run pwsh -NoProfile -File .\tests\integration\mqtt_smoketest.ps1 -Port COM4
 - PR gets `copilot-threads-resolved` label when all Copilot review threads are resolved
 - Dependabot auto-merge is gated on `copilot-threads-resolved`
 - Open PR labels are re-synced every 30 minutes (plus on PR/review events)
+- PRs with unresolved Copilot threads get a sticky blocker comment; it is removed when resolved
 
 One-time repo/org toggles for full autopilot mode are documented in [.github/AUTOMATION_RUNBOOK.md](.github/AUTOMATION_RUNBOOK.md).

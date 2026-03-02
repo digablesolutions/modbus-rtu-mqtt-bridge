@@ -30,6 +30,7 @@ jobs:
               'copilot-pull-request-reviewer[bot]'
             ]);
             const readyLabel = 'copilot-threads-resolved';
+            const blockerMarker = '<!-- copilot-threads-blocker -->';
 
             const pullRequest =
               context.payload.pull_request ||
@@ -115,6 +116,68 @@ jobs:
               return labels.some((label) => label.name === readyLabel);
             }
 
+            async function upsertBlockerComment(unresolvedCount) {
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                owner,
+                repo,
+                issue_number: pull_number,
+                per_page: 100
+              });
+
+              const existing = comments.find(
+                (comment) =>
+                  comment.user?.login === 'github-actions[bot]' &&
+                  (comment.body || '').includes(blockerMarker)
+              );
+
+              const body = `${blockerMarker}
+Copilot review threads are not fully resolved yet (${unresolvedCount} unresolved).
+
+Auto-merge is gated on the \\`${readyLabel}\\` label, which is added automatically once all Copilot-originated review threads are resolved.`;
+
+              if (existing) {
+                await github.rest.issues.updateComment({
+                  owner,
+                  repo,
+                  comment_id: existing.id,
+                  body
+                });
+                return;
+              }
+
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: pull_number,
+                body
+              });
+            }
+
+            async function deleteBlockerCommentIfExists() {
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                owner,
+                repo,
+                issue_number: pull_number,
+                per_page: 100
+              });
+
+              const existing = comments.find(
+                (comment) =>
+                  comment.user?.login === 'github-actions[bot]' &&
+                  (comment.body || '').includes(blockerMarker)
+              );
+
+              if (!existing) {
+                return;
+              }
+
+              await github.rest.issues.deleteComment({
+                owner,
+                repo,
+                comment_id: existing.id
+              });
+            }
+
             const threads = await fetchAllThreads();
 
             const copilotThreads = threads.filter((thread) =>
@@ -140,6 +203,7 @@ jobs:
                 issue_number: pull_number,
                 labels: [readyLabel]
               });
+              await deleteBlockerCommentIfExists();
               core.notice(`Added label '${readyLabel}' to PR #${pull_number}.`);
               return;
             }
@@ -151,8 +215,15 @@ jobs:
                 issue_number: pull_number,
                 name: readyLabel
               });
+              await upsertBlockerComment(unresolvedCopilotThreads.length);
               core.notice(`Removed label '${readyLabel}' from PR #${pull_number}.`);
               return;
+            }
+
+            if (!shouldHaveLabel) {
+              await upsertBlockerComment(unresolvedCopilotThreads.length);
+            } else {
+              await deleteBlockerCommentIfExists();
             }
 
             core.notice(
@@ -172,6 +243,7 @@ jobs:
               'copilot-pull-request-reviewer[bot]'
             ]);
             const readyLabel = 'copilot-threads-resolved';
+            const blockerMarker = '<!-- copilot-threads-blocker -->';
             const owner = context.repo.owner;
             const repo = context.repo.repo;
 
@@ -235,6 +307,68 @@ jobs:
               return threads;
             }
 
+            async function upsertBlockerComment(pull_number, unresolvedCount) {
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                owner,
+                repo,
+                issue_number: pull_number,
+                per_page: 100
+              });
+
+              const existing = comments.find(
+                (comment) =>
+                  comment.user?.login === 'github-actions[bot]' &&
+                  (comment.body || '').includes(blockerMarker)
+              );
+
+              const body = `${blockerMarker}
+Copilot review threads are not fully resolved yet (${unresolvedCount} unresolved).
+
+Auto-merge is gated on the \\`${readyLabel}\\` label, which is added automatically once all Copilot-originated review threads are resolved.`;
+
+              if (existing) {
+                await github.rest.issues.updateComment({
+                  owner,
+                  repo,
+                  comment_id: existing.id,
+                  body
+                });
+                return;
+              }
+
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: pull_number,
+                body
+              });
+            }
+
+            async function deleteBlockerCommentIfExists(pull_number) {
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                owner,
+                repo,
+                issue_number: pull_number,
+                per_page: 100
+              });
+
+              const existing = comments.find(
+                (comment) =>
+                  comment.user?.login === 'github-actions[bot]' &&
+                  (comment.body || '').includes(blockerMarker)
+              );
+
+              if (!existing) {
+                return;
+              }
+
+              await github.rest.issues.deleteComment({
+                owner,
+                repo,
+                comment_id: existing.id
+              });
+            }
+
             const openPulls = await github.paginate(github.rest.pulls.list, {
               owner,
               repo,
@@ -272,6 +406,7 @@ jobs:
                   issue_number: pull_number,
                   labels: [readyLabel]
                 });
+                await deleteBlockerCommentIfExists(pull_number);
                 added += 1;
                 continue;
               }
@@ -283,8 +418,15 @@ jobs:
                   issue_number: pull_number,
                   name: readyLabel
                 });
+                await upsertBlockerComment(pull_number, unresolvedCopilotThreads.length);
                 removed += 1;
                 continue;
+              }
+
+              if (!shouldHaveLabel) {
+                await upsertBlockerComment(pull_number, unresolvedCopilotThreads.length);
+              } else {
+                await deleteBlockerCommentIfExists(pull_number);
               }
 
               unchanged += 1;
