@@ -77,7 +77,14 @@ with connect_relay_controller(config, board) as controller:
 ```bash
 uv run ruff check .
 uv run ruff format .
-uv run pytest
+uv run python -m compileall -q src
+uv run python -c "import modbus_relay_control"
+```
+
+Hardware verification remains manual (requires connected relay board):
+
+```bash
+uv run pwsh -NoProfile -File .\tests\integration\mqtt_smoketest.ps1 -Port COM4
 ```
 
 ## Deployment Docs
@@ -87,3 +94,12 @@ uv run pytest
 ## Technical References
 
 - Waveshare + Modbus + client-library references: [docs/REFERENCES.md](docs/REFERENCES.md)
+
+## Automation
+
+- CI matrix for Python 3.10-3.13: lint, format check, compile/import smoke
+- Security audit workflow (`pip-audit`) on PRs, pushes, and weekly schedule
+- Dependabot updates weekly for Python deps and GitHub Actions
+- PR triage automation: path labels + PR size labels
+- Dependabot patch/minor PRs auto-approved and auto-merged after checks pass
+- Stale issue/PR lifecycle automation (scheduled)

@@ -1,0 +1,19 @@
+python:
+  - "src/**/*.py"
+  - "tests/**/*.py"
+
+documentation:
+  - "README.md"
+  - "docs/**/*.md"
+
+devops:
+  - ".github/**"
+  - "config/systemd/**"
+  - "scripts/**"
+
+dependencies:
+  - "pyproject.toml"
+  - "uv.lock"
+
+integration:
+  - "tests/integration/**"
