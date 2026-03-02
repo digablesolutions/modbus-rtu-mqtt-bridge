@@ -1,0 +1,55 @@
+# /etc/default/modbusrtu2mqtt
+# Environment configuration for modbusrtu2mqtt systemd service
+
+# Modbus RTU Serial Port
+# Windows: COM4
+# Linux/Jetson: /dev/ttyTHS1 (for Jetson TX2/Nano/AGX)
+MODBUS_PORT=/dev/ttyTHS1
+
+# Modbus Baud Rate (typically 9600 for Waveshare relays)
+MODBUS_BAUD=9600
+
+# Modbus Slave ID (Waveshare default is 1)
+MODBUS_SLAVE=1
+
+# MQTT Broker Host
+MQTT_HOST=localhost
+
+# MQTT Broker Port
+MQTT_PORT=1883
+
+# MQTT Username (leave empty if not using auth)
+# MQTT_USERNAME=
+
+# MQTT Password (leave empty if not using auth)
+# MQTT_PASSWORD=
+
+# MQTT Base Topic (relay states published to modbus/relay/{channel_id})
+MQTT_BASE_TOPIC=modbus/relay
+
+# MQTT Client Id (useful when running multiple bridges)
+MQTT_CLIENT_ID=modbusrtu2mqtt
+
+# MQTT Keepalive seconds
+MQTT_KEEPALIVE=60
+
+# MQTT status topic (online/offline retained). Default is:
+#   ${MQTT_BASE_TOPIC}/bridge/status
+# MQTT_STATUS_TOPIC=
+
+# MQTT events topic (command acks/errors, non-retained). Default is:
+#   ${MQTT_BASE_TOPIC}/bridge/events
+# MQTT_EVENTS_TOPIC=
+
+# Heartbeat interval seconds (0 disables). Default is 30.
+MQTT_HEARTBEAT_SECONDS=30
+
+# TLS settings
+# MQTT_TLS_FLAG="--mqtt-tls"
+# MQTT_TLS_CA=/etc/ssl/certs/ca-certificates.crt
+# MQTT_TLS_CERT=
+# MQTT_TLS_KEY=
+# MQTT_TLS_INSECURE_FLAG="--mqtt-tls-insecure"
+
+# Enable verbose logging (add --verbose flag if set to "1")
+# VERBOSE_FLAG="--verbose"

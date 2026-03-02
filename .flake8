@@ -1,0 +1,7 @@
+[flake8]
+# PEP 8 historically recommended 79 chars for code lines, but modern Python
+# codebases commonly use Black's default of 88.
+max-line-length = 88
+
+# Keep compatible with Black/Ruff formatting.
+extend-ignore = E203, W503
