@@ -115,49 +115,57 @@ jobs:
             }
 
             async function upsertBlockerComment(unresolvedCount) {
-              const comments = await listIssueComments();
-              const existing = comments.find(
-                (comment) =>
-                  comment.user?.login === 'github-actions[bot]' &&
-                  (comment.body || '').includes(blockerMarker)
-              );
+              try {
+                const comments = await listIssueComments();
+                const existing = comments.find(
+                  (comment) =>
+                    comment.user?.login === 'github-actions[bot]' &&
+                    (comment.body || '').includes(blockerMarker)
+                );
 
-              const body = `${blockerMarker}
-            Copilot review threads are not fully resolved yet (${unresolvedCount} unresolved).
+                const body = `${blockerMarker}
+Copilot review threads are not fully resolved yet (${unresolvedCount} unresolved).
 
-            Auto-merge will proceed after all Copilot-originated review threads are resolved.`;
+Auto-merge will proceed after all Copilot-originated review threads are resolved.`;
 
-              if (existing) {
-                await github.rest.issues.updateComment({
-                  owner,
-                  repo,
-                  comment_id: existing.id,
-                  body
-                });
-              } else {
-                await github.rest.issues.createComment({
-                  owner,
-                  repo,
-                  issue_number: pull_number,
-                  body
-                });
+                if (existing) {
+                  await github.rest.issues.updateComment({
+                    owner,
+                    repo,
+                    comment_id: existing.id,
+                    body
+                  });
+                } else {
+                  await github.rest.issues.createComment({
+                    owner,
+                    repo,
+                    issue_number: pull_number,
+                    body
+                  });
+                }
+              } catch (error) {
+                core.warning(`Skipping blocker comment on PR #${pull_number}: ${error.message}`);
               }
             }
 
             async function deleteBlockerCommentIfExists() {
-              const comments = await listIssueComments();
-              const existing = comments.find(
-                (comment) =>
-                  comment.user?.login === 'github-actions[bot]' &&
-                  (comment.body || '').includes(blockerMarker)
-              );
+              try {
+                const comments = await listIssueComments();
+                const existing = comments.find(
+                  (comment) =>
+                    comment.user?.login === 'github-actions[bot]' &&
+                    (comment.body || '').includes(blockerMarker)
+                );
 
-              if (existing) {
-                await github.rest.issues.deleteComment({
-                  owner,
-                  repo,
-                  comment_id: existing.id
-                });
+                if (existing) {
+                  await github.rest.issues.deleteComment({
+                    owner,
+                    repo,
+                    comment_id: existing.id
+                  });
+                }
+              } catch (error) {
+                core.warning(`Skipping blocker comment cleanup on PR #${pull_number}: ${error.message}`);
               }
             }
 
@@ -192,8 +200,10 @@ jobs:
 
             if (shouldHaveLabel) {
               await deleteBlockerCommentIfExists();
-            } else {
+            } else if (unresolvedCopilotThreads.length > 0) {
               await upsertBlockerComment(unresolvedCopilotThreads.length);
+            } else {
+              await deleteBlockerCommentIfExists();
             }
 
             core.notice(
@@ -269,61 +279,69 @@ jobs:
             }
 
             async function upsertBlockerComment(pull_number, unresolvedCount) {
-              const comments = await github.paginate(github.rest.issues.listComments, {
-                owner,
-                repo,
-                issue_number: pull_number,
-                per_page: 100
-              });
-
-              const existing = comments.find(
-                (comment) =>
-                  comment.user?.login === 'github-actions[bot]' &&
-                  (comment.body || '').includes(blockerMarker)
-              );
-
-              const body = `${blockerMarker}
-            Copilot review threads are not fully resolved yet (${unresolvedCount} unresolved).
-
-            Auto-merge will proceed after all Copilot-originated review threads are resolved.`;
-
-              if (existing) {
-                await github.rest.issues.updateComment({
-                  owner,
-                  repo,
-                  comment_id: existing.id,
-                  body
-                });
-              } else {
-                await github.rest.issues.createComment({
+              try {
+                const comments = await github.paginate(github.rest.issues.listComments, {
                   owner,
                   repo,
                   issue_number: pull_number,
-                  body
+                  per_page: 100
                 });
+
+                const existing = comments.find(
+                  (comment) =>
+                    comment.user?.login === 'github-actions[bot]' &&
+                    (comment.body || '').includes(blockerMarker)
+                );
+
+                const body = `${blockerMarker}
+Copilot review threads are not fully resolved yet (${unresolvedCount} unresolved).
+
+Auto-merge will proceed after all Copilot-originated review threads are resolved.`;
+
+                if (existing) {
+                  await github.rest.issues.updateComment({
+                    owner,
+                    repo,
+                    comment_id: existing.id,
+                    body
+                  });
+                } else {
+                  await github.rest.issues.createComment({
+                    owner,
+                    repo,
+                    issue_number: pull_number,
+                    body
+                  });
+                }
+              } catch (error) {
+                core.warning(`Skipping blocker comment on PR #${pull_number}: ${error.message}`);
               }
             }
 
             async function deleteBlockerCommentIfExists(pull_number) {
-              const comments = await github.paginate(github.rest.issues.listComments, {
-                owner,
-                repo,
-                issue_number: pull_number,
-                per_page: 100
-              });
-
-              const existing = comments.find(
-                (comment) =>
-                  comment.user?.login === 'github-actions[bot]' &&
-                  (comment.body || '').includes(blockerMarker)
-              );
-
-              if (existing) {
-                await github.rest.issues.deleteComment({
+              try {
+                const comments = await github.paginate(github.rest.issues.listComments, {
                   owner,
                   repo,
-                  comment_id: existing.id
+                  issue_number: pull_number,
+                  per_page: 100
                 });
+
+                const existing = comments.find(
+                  (comment) =>
+                    comment.user?.login === 'github-actions[bot]' &&
+                    (comment.body || '').includes(blockerMarker)
+                );
+
+                if (existing) {
+                  await github.rest.issues.deleteComment({
+                    owner,
+                    repo,
+                    comment_id: existing.id
+                  });
+                }
+              } catch (error) {
+                core.warning(`Skipping blocker comment cleanup on PR #${pull_number}: ${error.message}`);
               }
             }
 
@@ -379,8 +397,10 @@ jobs:
 
               if (shouldHaveLabel) {
                 await deleteBlockerCommentIfExists(pull_number);
-              } else {
+              } else if (unresolvedCopilotThreads.length > 0) {
                 await upsertBlockerComment(pull_number, unresolvedCopilotThreads.length);
+              } else {
+                await deleteBlockerCommentIfExists(pull_number);
               }
 
               unchanged += 1;
