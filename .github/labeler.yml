@@ -1,19 +1,29 @@
 python:
-  - "src/**/*.py"
-  - "tests/**/*.py"
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/**/*.py"
+          - "tests/**/*.py"
 
 documentation:
-  - "README.md"
-  - "docs/**/*.md"
+  - changed-files:
+      - any-glob-to-any-file:
+          - "README.md"
+          - "docs/**/*.md"
 
 devops:
-  - ".github/**"
-  - "config/systemd/**"
-  - "scripts/**"
+  - changed-files:
+      - any-glob-to-any-file:
+          - ".github/**"
+          - "config/systemd/**"
+          - "scripts/**"
 
 dependencies:
-  - "pyproject.toml"
-  - "uv.lock"
+  - changed-files:
+      - any-glob-to-any-file:
+          - "pyproject.toml"
+          - "uv.lock"
 
 integration:
-  - "tests/integration/**"
+  - changed-files:
+      - any-glob-to-any-file:
+          - "tests/integration/**"

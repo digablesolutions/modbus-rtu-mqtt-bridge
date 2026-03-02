@@ -1,0 +1,411 @@
+name: Copilot Thread Ready Label
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+  pull_request_review:
+    types: [submitted]
+  pull_request_review_comment:
+    types: [created]
+  workflow_dispatch:
+  schedule:
+    - cron: '*/30 * * * *'
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+jobs:
+  sync-single-pr:
+    if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sync label and blocker comment for current PR
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const copilotBots = new Set(['github-copilot[bot]', 'copilot-pull-request-reviewer[bot]']);
+            const readyLabel = 'copilot-threads-resolved';
+            const blockerMarker = '<!-- copilot-threads-blocker -->';
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+
+            const pullRequest =
+              context.payload.pull_request ||
+              context.payload.review?.pull_request;
+
+            if (!pullRequest) {
+              core.info('No pull request context in this event.');
+              return;
+            }
+
+            const pull_number = pullRequest.number;
+
+            async function ensureLabelExists() {
+              try {
+                await github.rest.issues.getLabel({ owner, repo, name: readyLabel });
+              } catch (error) {
+                if (error.status !== 404) {
+                  throw error;
+                }
+                await github.rest.issues.createLabel({
+                  owner,
+                  repo,
+                  name: readyLabel,
+                  color: '0e8a16',
+                  description: 'All Copilot-originated PR review threads are resolved.'
+                });
+              }
+            }
+
+            async function listIssueLabels() {
+              return github.paginate(github.rest.issues.listLabelsOnIssue, {
+                owner,
+                repo,
+                issue_number: pull_number,
+                per_page: 100
+              });
+            }
+
+            async function listIssueComments() {
+              return github.paginate(github.rest.issues.listComments, {
+                owner,
+                repo,
+                issue_number: pull_number,
+                per_page: 100
+              });
+            }
+
+            async function fetchAllThreads() {
+              const threads = [];
+              let after = null;
+
+              while (true) {
+                const response = await github.graphql(
+                  `query($owner: String!, $repo: String!, $number: Int!, $after: String) {
+                    repository(owner: $owner, name: $repo) {
+                      pullRequest(number: $number) {
+                        reviewThreads(first: 100, after: $after) {
+                          pageInfo { hasNextPage endCursor }
+                          nodes {
+                            isResolved
+                            comments(first: 50) {
+                              nodes {
+                                author { login }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }`,
+                  { owner, repo, number: pull_number, after }
+                );
+
+                const page = response.repository.pullRequest.reviewThreads;
+                threads.push(...page.nodes);
+                if (!page.pageInfo.hasNextPage) {
+                  break;
+                }
+                after = page.pageInfo.endCursor;
+              }
+
+              return threads;
+            }
+
+            async function upsertBlockerComment(unresolvedCount) {
+              try {
+                const comments = await listIssueComments();
+                const existing = comments.find(
+                  (comment) =>
+                    comment.user?.login === 'github-actions[bot]' &&
+                    (comment.body || '').includes(blockerMarker)
+                );
+
+                const body =
+                  `${blockerMarker}\n` +
+                  `Copilot review threads are not fully resolved yet (${unresolvedCount} unresolved).\n\n` +
+                  'Auto-merge will proceed after all Copilot-originated review threads are resolved.';
+
+                if (existing) {
+                  await github.rest.issues.updateComment({
+                    owner,
+                    repo,
+                    comment_id: existing.id,
+                    body
+                  });
+                } else {
+                  await github.rest.issues.createComment({
+                    owner,
+                    repo,
+                    issue_number: pull_number,
+                    body
+                  });
+                }
+              } catch (error) {
+                core.warning(`Skipping blocker comment on PR #${pull_number}: ${error.message}`);
+              }
+            }
+
+            async function deleteBlockerCommentIfExists() {
+              try {
+                const comments = await listIssueComments();
+                const existing = comments.find(
+                  (comment) =>
+                    comment.user?.login === 'github-actions[bot]' &&
+                    (comment.body || '').includes(blockerMarker)
+                );
+
+                if (existing) {
+                  await github.rest.issues.deleteComment({
+                    owner,
+                    repo,
+                    comment_id: existing.id
+                  });
+                }
+              } catch (error) {
+                core.warning(`Skipping blocker comment cleanup on PR #${pull_number}: ${error.message}`);
+              }
+            }
+
+            const threads = await fetchAllThreads();
+            const copilotThreads = threads.filter((thread) =>
+              (thread.comments?.nodes || []).some((comment) => copilotBots.has(comment.author?.login))
+            );
+            const unresolvedCopilotThreads = copilotThreads.filter((thread) => !thread.isResolved);
+
+            const shouldHaveLabel =
+              copilotThreads.length > 0 && unresolvedCopilotThreads.length === 0;
+
+            const labels = await listIssueLabels();
+            const labelPresent = labels.some((label) => label.name === readyLabel);
+
+            if (shouldHaveLabel && !labelPresent) {
+              await ensureLabelExists();
+              await github.rest.issues.addLabels({
+                owner,
+                repo,
+                issue_number: pull_number,
+                labels: [readyLabel]
+              });
+            } else if (!shouldHaveLabel && labelPresent) {
+              await github.rest.issues.removeLabel({
+                owner,
+                repo,
+                issue_number: pull_number,
+                name: readyLabel
+              });
+            }
+
+            if (shouldHaveLabel) {
+              await deleteBlockerCommentIfExists();
+            } else if (unresolvedCopilotThreads.length > 0) {
+              await upsertBlockerComment(unresolvedCopilotThreads.length);
+            } else {
+              await deleteBlockerCommentIfExists();
+            }
+
+            core.notice(
+              `PR #${pull_number} synced. Copilot threads: ${copilotThreads.length}, unresolved: ${unresolvedCopilotThreads.length}, labelPresent: ${labelPresent}, shouldHaveLabel: ${shouldHaveLabel}.`
+            );
+
+  sync-all-open-prs:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sync labels and blocker comments for all open PRs
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const copilotBots = new Set(['github-copilot[bot]', 'copilot-pull-request-reviewer[bot]']);
+            const readyLabel = 'copilot-threads-resolved';
+            const blockerMarker = '<!-- copilot-threads-blocker -->';
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+
+            async function ensureLabelExists() {
+              try {
+                await github.rest.issues.getLabel({ owner, repo, name: readyLabel });
+              } catch (error) {
+                if (error.status !== 404) {
+                  throw error;
+                }
+                await github.rest.issues.createLabel({
+                  owner,
+                  repo,
+                  name: readyLabel,
+                  color: '0e8a16',
+                  description: 'All Copilot-originated PR review threads are resolved.'
+                });
+              }
+            }
+
+            async function fetchAllThreads(pull_number) {
+              const threads = [];
+              let after = null;
+
+              while (true) {
+                const response = await github.graphql(
+                  `query($owner: String!, $repo: String!, $number: Int!, $after: String) {
+                    repository(owner: $owner, name: $repo) {
+                      pullRequest(number: $number) {
+                        reviewThreads(first: 100, after: $after) {
+                          pageInfo { hasNextPage endCursor }
+                          nodes {
+                            isResolved
+                            comments(first: 50) {
+                              nodes {
+                                author { login }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }`,
+                  { owner, repo, number: pull_number, after }
+                );
+
+                const page = response.repository.pullRequest.reviewThreads;
+                threads.push(...page.nodes);
+                if (!page.pageInfo.hasNextPage) {
+                  break;
+                }
+                after = page.pageInfo.endCursor;
+              }
+
+              return threads;
+            }
+
+            async function upsertBlockerComment(pull_number, unresolvedCount) {
+              try {
+                const comments = await github.paginate(github.rest.issues.listComments, {
+                  owner,
+                  repo,
+                  issue_number: pull_number,
+                  per_page: 100
+                });
+
+                const existing = comments.find(
+                  (comment) =>
+                    comment.user?.login === 'github-actions[bot]' &&
+                    (comment.body || '').includes(blockerMarker)
+                );
+
+                const body =
+                  `${blockerMarker}\n` +
+                  `Copilot review threads are not fully resolved yet (${unresolvedCount} unresolved).\n\n` +
+                  'Auto-merge will proceed after all Copilot-originated review threads are resolved.';
+
+                if (existing) {
+                  await github.rest.issues.updateComment({
+                    owner,
+                    repo,
+                    comment_id: existing.id,
+                    body
+                  });
+                } else {
+                  await github.rest.issues.createComment({
+                    owner,
+                    repo,
+                    issue_number: pull_number,
+                    body
+                  });
+                }
+              } catch (error) {
+                core.warning(`Skipping blocker comment on PR #${pull_number}: ${error.message}`);
+              }
+            }
+
+            async function deleteBlockerCommentIfExists(pull_number) {
+              try {
+                const comments = await github.paginate(github.rest.issues.listComments, {
+                  owner,
+                  repo,
+                  issue_number: pull_number,
+                  per_page: 100
+                });
+
+                const existing = comments.find(
+                  (comment) =>
+                    comment.user?.login === 'github-actions[bot]' &&
+                    (comment.body || '').includes(blockerMarker)
+                );
+
+                if (existing) {
+                  await github.rest.issues.deleteComment({
+                    owner,
+                    repo,
+                    comment_id: existing.id
+                  });
+                }
+              } catch (error) {
+                core.warning(`Skipping blocker comment cleanup on PR #${pull_number}: ${error.message}`);
+              }
+            }
+
+            const openPulls = await github.paginate(github.rest.pulls.list, {
+              owner,
+              repo,
+              state: 'open',
+              per_page: 100
+            });
+
+            let added = 0;
+            let removed = 0;
+            let unchanged = 0;
+
+            for (const pr of openPulls) {
+              const pull_number = pr.number;
+              const labels = pr.labels || [];
+              const labelPresent = labels.some((label) => label.name === readyLabel);
+
+              const threads = await fetchAllThreads(pull_number);
+              const copilotThreads = threads.filter((thread) =>
+                (thread.comments?.nodes || []).some((comment) => copilotBots.has(comment.author?.login))
+              );
+              const unresolvedCopilotThreads = copilotThreads.filter((thread) => !thread.isResolved);
+
+              const shouldHaveLabel =
+                copilotThreads.length > 0 && unresolvedCopilotThreads.length === 0;
+
+              if (shouldHaveLabel && !labelPresent) {
+                await ensureLabelExists();
+                await github.rest.issues.addLabels({
+                  owner,
+                  repo,
+                  issue_number: pull_number,
+                  labels: [readyLabel]
+                });
+                await deleteBlockerCommentIfExists(pull_number);
+                added += 1;
+                continue;
+              }
+
+              if (!shouldHaveLabel && labelPresent) {
+                await github.rest.issues.removeLabel({
+                  owner,
+                  repo,
+                  issue_number: pull_number,
+                  name: readyLabel
+                });
+                await upsertBlockerComment(pull_number, unresolvedCopilotThreads.length);
+                removed += 1;
+                continue;
+              }
+
+              if (shouldHaveLabel) {
+                await deleteBlockerCommentIfExists(pull_number);
+              } else if (unresolvedCopilotThreads.length > 0) {
+                await upsertBlockerComment(pull_number, unresolvedCopilotThreads.length);
+              } else {
+                await deleteBlockerCommentIfExists(pull_number);
+              }
+
+              unchanged += 1;
+            }
+
+            core.notice(
+              `Bulk sync complete. Added: ${added}, Removed: ${removed}, Unchanged: ${unchanged}, Open PRs: ${openPulls.length}.`
+            );
