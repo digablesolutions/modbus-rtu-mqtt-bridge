@@ -14,6 +14,14 @@ This repository is configured for agent-first automation through workflows in `.
 - Copilot review thread auto-reply + auto-resolve (`copilot-thread-autoresolve.yml`)
 - Copilot review readiness label sync (`copilot-thread-ready-label.yml`)
 
+## Dependabot Merge Gate
+
+Dependabot auto-merge requires the `copilot-threads-resolved` label.
+
+- If Copilot has no unresolved threads, the label is added automatically.
+- If new unresolved Copilot threads appear, the label is removed automatically.
+- A scheduled bulk sync runs every 30 minutes to keep existing open PRs aligned.
+
 ## One-Time Repository Settings (Recommended)
 
 > Some features require org/repo plan support.
