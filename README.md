@@ -103,3 +103,5 @@ uv run pwsh -NoProfile -File .\tests\integration\mqtt_smoketest.ps1 -Port COM4
 - PR triage automation: path labels + PR size labels
 - Dependabot patch/minor PRs auto-approved and auto-merged after checks pass
 - Stale issue/PR lifecycle automation (scheduled)
+
+One-time repo/org toggles for full autopilot mode are documented in [.github/AUTOMATION_RUNBOOK.md](.github/AUTOMATION_RUNBOOK.md).
