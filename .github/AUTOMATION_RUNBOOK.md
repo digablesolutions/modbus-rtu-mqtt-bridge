@@ -11,6 +11,7 @@ This repository is configured for agent-first automation through workflows in `.
 - PR path and size labels (`pr-triage.yml`, `labeler.yml`)
 - Stale issue/PR lifecycle (`stale.yml`)
 - Release artifacts on tags (`release.yml`)
+- Copilot review thread auto-reply + auto-resolve (`copilot-thread-autoresolve.yml`)
 
 ## One-Time Repository Settings (Recommended)
 
