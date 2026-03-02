@@ -123,10 +123,10 @@ jobs:
                     (comment.body || '').includes(blockerMarker)
                 );
 
-                const body = `${blockerMarker}
-Copilot review threads are not fully resolved yet (${unresolvedCount} unresolved).
-
-Auto-merge will proceed after all Copilot-originated review threads are resolved.`;
+                const body =
+                  `${blockerMarker}\n` +
+                  `Copilot review threads are not fully resolved yet (${unresolvedCount} unresolved).\n\n` +
+                  'Auto-merge will proceed after all Copilot-originated review threads are resolved.';
 
                 if (existing) {
                   await github.rest.issues.updateComment({
@@ -293,10 +293,10 @@ Auto-merge will proceed after all Copilot-originated review threads are resolved
                     (comment.body || '').includes(blockerMarker)
                 );
 
-                const body = `${blockerMarker}
-Copilot review threads are not fully resolved yet (${unresolvedCount} unresolved).
-
-Auto-merge will proceed after all Copilot-originated review threads are resolved.`;
+                const body =
+                  `${blockerMarker}\n` +
+                  `Copilot review threads are not fully resolved yet (${unresolvedCount} unresolved).\n\n` +
+                  'Auto-merge will proceed after all Copilot-originated review threads are resolved.';
 
                 if (existing) {
                   await github.rest.issues.updateComment({
