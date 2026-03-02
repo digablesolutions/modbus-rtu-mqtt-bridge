@@ -133,7 +133,7 @@ jobs:
               const body = `${blockerMarker}
 Copilot review threads are not fully resolved yet (${unresolvedCount} unresolved).
 
-Auto-merge is gated on the \\`${readyLabel}\\` label, which is added automatically once all Copilot-originated review threads are resolved.`;
+Auto-merge is gated on the \`${readyLabel}\` label, which is added automatically once all Copilot-originated review threads are resolved.`;
 
               if (existing) {
                 await github.rest.issues.updateComment({
@@ -324,7 +324,7 @@ Auto-merge is gated on the \\`${readyLabel}\\` label, which is added automatical
               const body = `${blockerMarker}
 Copilot review threads are not fully resolved yet (${unresolvedCount} unresolved).
 
-Auto-merge is gated on the \\`${readyLabel}\\` label, which is added automatically once all Copilot-originated review threads are resolved.`;
+Auto-merge is gated on the \`${readyLabel}\` label, which is added automatically once all Copilot-originated review threads are resolved.`;
 
               if (existing) {
                 await github.rest.issues.updateComment({
