@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Sync label and blocker comment for current PR
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         with:
           script: |
             const copilotBots = new Set(['github-copilot[bot]', 'copilot-pull-request-reviewer[bot]']);
@@ -215,7 +215,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Sync labels and blocker comments for all open PRs
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         with:
           script: |
             const copilotBots = new Set(['github-copilot[bot]', 'copilot-pull-request-reviewer[bot]']);
