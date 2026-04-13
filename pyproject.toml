@@ -40,7 +40,7 @@ mqtt = []
 dev = [
   "ruff>=0.15",
   "pytest>=8.0",
-  "pytest-cov>=5.0",
+  "pytest-cov>=7.1.0",
   "pre-commit>=4.0",
   "pip-audit>=2.8",
 ]
