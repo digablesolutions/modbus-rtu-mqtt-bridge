@@ -23,7 +23,7 @@ classifiers = [
   "Topic :: System :: Hardware",
   "Typing :: Typed",
 ]
-dependencies = ["pymodbus>=3.6.0", "pyserial>=3.5", "paho-mqtt>=2.0"]
+dependencies = ["pymodbus>=3.13.0", "pyserial>=3.5", "paho-mqtt>=2.0"]
 
 [project.urls]
 Homepage = "https://github.com/digablesolutions/modbus-rtu-mqtt-bridge"
